@@ -39,9 +39,20 @@ public class FSTDataProviderWumadDataPartition implements FSTDataProvider {
 
     @Override
     public InputStream readFileAsStream(FileEntry entry, long offset, long size) throws IOException {
+        int section = entry.getSectionEntry().getSectionNumber();
+
+        // New wumad (e.g s0001)
+        String name4 = String.format("p%s.s%04d.00000000.app", dataPartition.getPartitionName(), section);
+
+        // Old wumad (e.g s01)
+        String name2 = String.format("p%s.s%02d.00000000.app", dataPartition.getPartitionName(), section);
+
         ZipEntry zipEntry = zipFile.stream().filter(
-                e -> e.getName().equals(String.format("p%s.s%04d.00000000.app", dataPartition.getPartitionName(), entry.getSectionEntry().getSectionNumber())))
-                .findFirst().orElseThrow(() -> new FileNotFoundException());
+                e -> {
+                    String n = e.getName();
+                    return n.equals(name4) || n.equals(name2);
+                }).findFirst().orElseThrow(() -> new FileNotFoundException(
+                    "Missing .app for partition" + dataPartition.getPartitionName() + " section " + section));
 
         InputStream in = zipFile.getInputStream(zipEntry);
         StreamUtils.skipExactly(in, offset + entry.getOffset());
